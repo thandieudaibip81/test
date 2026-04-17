@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fraud Detector | AI Analysis</title>
+    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+    <div class="overlay"></div>
+
+    <div class="app-layout">
+        <!-- History Sidebar -->
+        <aside class="history-sidebar glass-card">
+            <div class="sidebar-header">
+                <i class="fas fa-history"></i>
+                <span>Lịch sử Giao dịch</span>
+            </div>
+            <div id="historyFilters" class="history-filters">
+                <button class="filter-btn active" onclick="setHistoryFilter('all')">Tất cả</button>
+                <button class="filter-btn" onclick="setHistoryFilter('fraud')">Gian lận</button>
+                <button class="filter-btn" onclick="setHistoryFilter('safe')">An toàn</button>
+            </div>
+            <div id="historyList" class="history-list">
+                <div class="history-empty">Chưa có dữ liệu...</div>
+            </div>
+        </aside>
+
+        <div class="dashboard-container">
+            <header class="header">
+                <div class="logo-section">
+                    <i class="fas fa-microchip icon-shield"></i>
+                    <h1>Fraud <span class="highlight">Detector</span></h1>
+                </div>
+                <!-- Controls moved to absolute/flex top right in CSS -->
+                <div class="header-actions">
+                    <button id="themeToggleBtn" class="btn" onclick="toggleTheme()" title="Đổi giao diện Sáng/Tối">
+                        <i class="fas fa-sun" id="themeIcon"></i>
+                    </button>
+                    <button class="btn btn-primary about-tab-btn" onclick="toggleAbout()">
+                        <i class="fas fa-info-circle"></i> VỀ ỨNG DỤNG
+                    </button>
+                </div>
+            </header>
+
+            <div class="main-content">
+                <div class="form-panel glass-card">
+                    <div class="panel-header">
+                        <h2>Thông số Giao dịch</h2>
+                        <div class="auto-fill-controls">
+                            <button type="button" class="btn btn-secondary fill-btn" onclick="fillSafeData()">
+                                <i class="fas fa-magic"></i> Dữ liệu An toàn
+                            </button>
+                            <button type="button" class="btn btn-secondary fill-fraud-btn" onclick="fillFraudData()"
+                                style="border-color: var(--fraud); color: var(--fraud);">
+                                <i class="fas fa-skull-crossbones"></i> Dữ liệu Gian lận
+                            </button>
+                        </div>
+                    </div>
+
+                    <form id="predictionForm" class="input-group-box">
+                        <div class="input-grid">
+                            <div class="input-group highlight-group">
+                                <label for="Time">Thời gian (Giây) <small id="timeInMinutes">= ( 0.0 phút
+                                        )</small></label>
+                                <div class="input-container-rel">
+                                    <input type="number" id="Time" name="Time" value="0" step="1">
+                                    <span class="warning-icon" title="Ngoài khoảng cho phép">!</span>
+                                </div>
+                                <span class="range-hint" style="text-align: left;">Khoảng: 0 - 172.800</span>
+                            </div>
+                            <div class="input-group highlight-group">
+                                <label for="Amount">Số tiền ($)</label>
+                                <div class="input-container-rel">
+                                    <input type="number" id="Amount" name="Amount" value="0.00" step="0.01">
+                                    <span class="warning-icon" title="Ngoài khoảng cho phép">!</span>
+                                </div>
+                                <span class="range-hint" style="text-align: left;">Khoảng: 0 - 25.000</span>
+                            </div>
+                        </div>
+
+                        <div class="divider">
+                            <span>Đặc trưng Chính (V1 - V28)</span>
+                        </div>
+
+                        <div class="v-grid-container">
+                            <div class="input-grid v-grid">
+                                <script>
+                                    for (let i = 1; i <= 28; i++) {
+                                        document.write(`
+                                            <div class="input-group v-input">
+                                                <label for="V${i}">V${i}</label>
+                                                <div class="input-container-rel">
+                                                    <input type="number" step="any" id="V${i}" name="V${i}" required value="0">
+                                                    <span class="warning-icon" title="Ngoài khoảng cho phép">!</span>
+                                                </div>
+                                            </div>
+                                        `);
+                                    }
+                                </script>
+                            </div>
+                            <div class="v-range-info">Ghi chú: Các giá trị đặc trưng PCA (V1 - V28) thông thường nằm
+                                trong khoảng từ -5.0 đến 5.0.</div>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="result-panel">
+                    <div class="glass-card result-panel-bottom" id="resultCardContainer">
+                        <div class="result-card" id="resultCard">
+                            <h3>Kết quả Phân tích</h3>
+                            <div class="status-indicator">
+                                <div class="spinner" id="spinner"></div>
+                                <div class="icon-circle" id="resultIcon">
+                                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                    </svg>
+                                </div>
+                            </div>
+                            <div class="result-text">
+                                <h2 id="verdictTitle">Đang chờ Dữ liệu</h2>
+                                <p id="probabilityText">Nhập thông số để chạy mô hình AI...</p>
+                                <div id="aiAnalysisBox" class="ai-analysis-output scroll-box hidden">
+                                    <div id="aiAnalysisText"></div>
+                                </div>
+                            </div>
+                            <div class="progress-bar-container hidden" id="probContainer">
+                                <div class="progress-bar" id="probBar"></div>
+                            </div>
+                            <button type="submit" form="predictionForm" class="btn btn-primary analyze-btn"
+                                id="submitBtn">
+                                Bắt đầu Dự đoán
+                            </button>
+                            <button type="button" class="btn btn-secondary analyze-btn hidden" id="aiAnalyzeBtn"
+                                onclick="triggerAIAnalysis()" style="margin-top: 15px;">
+                                Phân tích kết quả bằng AI
+                            </button>
+                            <div class="error-msg" id="errorMsg"></div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Chatbot Floating System -->
+    <div id="chatbotSystem" class="chatbot-system">
+        <div class="chat-bubble" onclick="toggleChat()">
+            <i class="fas fa-robot"></i>
+        </div>
+
+        <div id="chatWindow" class="chat-window hidden">
+            <div class="chat-header">
+                <div class="chat-header-left">
+                    <button class="chat-refresh" onclick="resetChat()" title="Làm mới đoạn hội thoại"><i class="fas fa-sync"></i></button>
+                    <div class="chat-title">
+                        <i class="fas fa-robot"></i>
+                        <span>Trợ lý AI</span>
+                    </div>
+                </div>
+                <div class="chat-header-actions">
+                    <select id="chatContextSelector" class="chat-context-select" onchange="updateChatContext()">
+                        <option value="">-- Chọn giao dịch --</option>
+                    </select>
+                    <button class="chat-close" onclick="toggleChat()">&times;</button>
+                </div>
+            </div>
+            <div class="chat-body" id="chatBody">
+                <div class="message ai-msg">Xin chào! Tôi là trợ lý AI chuyên về bảo mật. Bạn cần tôi giải thích thêm về
+                    kết quả giao dịch nào không?</div>
+            </div>
+            <div class="chat-input-area">
+                <input type="text" id="chatInput" placeholder="Hỏi AI về giao dịch...">
+                <button class="chat-send-btn" onclick="sendChatMessage()"><i class="fas fa-paper-plane"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- About Drawer Modal -->
+    <div id="aboutOverlay" class="about-overlay" onclick="toggleAbout()"></div>
+    <div id="aboutDrawer" class="about-drawer">
+        <div class="drawer-header">
+            <h2>Về Fraud Detector</h2>
+            <button class="close-btn" onclick="toggleAbout()">&times;</button>
+        </div>
+        <div class="drawer-content">
+            <section class="info-section">
+                <h3>Cách thức Hoạt động</h3>
+                <p>Hệ thống sử dụng thuật toán <strong>Random Forest Classifier</strong> (Rừng ngẫu nhiên) - một trong
+                    những mô hình máy học mạnh mẽ nhất hiện nay để phát hiện các mẫu giao dịch bất thường. Mô hình đã
+                    được huấn luyện trên hàng trăm nghìn giao dịch thực tế để phân biệt sự khác biệt tinh vi giữa giao
+                    dịch hợp lệ và giao dịch gian lận.</p>
+            </section>
+
+            <section class="info-section">
+                <h3>Giải thích các Thông số</h3>
+                <div class="value-item">
+                    <h4><i class="fas fa-clock"></i> Time (Thời gian)</h4>
+                    <p>Số giây tính từ giao dịch đầu tiên trong tập dữ liệu. Dòng thời gian này giúp AI phát hiện các
+                        chuỗi giao dịch diễn ra quá nhanh hoặc theo các chu kỳ bất thường.</p>
+                </div>
+                <div class="value-item">
+                    <h4><i class="fas fa-dollar-sign"></i> Amount (Số tiền)</h4>
+                    <p>Giá trị của giao dịch. Các giao dịch có số tiền quá lớn hoặc không khớp với thói quen chi tiêu
+                        thường ngày sẽ được mô hình chú ý đặc biệt.</p>
+                </div>
+                <div class="value-item">
+                    <h4><i class="fas fa-fingerprint"></i> V1 - V28 (Đặc trưng PCA)</h4>
+                    <p>Đây là các đặc trưng ẩn được trích xuất thông qua kỹ thuật <strong>PCA (Principal Component
+                            Analysis)</strong>. Vì lý do bảo mật và quyền riêng tư, các thông tin nhạy cảm của khách
+                        hàng đã được nén và biến đổi thành các con số này. AI sẽ phân tích sự tương quan giữa các con số
+                        này để xác định độ tin cậy của giao dịch.</p>
+                </div>
+            </section>
+
+            <section class="info-section range-explanation">
+                <h3>Tại sao lại có khoảng giá trị này?</h3>
+                <p>Trong Máy học (Machine Learning), các dữ liệu cần được <strong>Chuẩn hóa
+                        (Normalization/Standardization)</strong>. Việc đưa các giá trị vào một khoảng nhất định (ví dụ:
+                    -100 đến 100 cho các thông số V) giúp mô hình toán học tính toán nhanh hơn, chính xác hơn và tránh
+                    việc một thông số quá lớn lấn át các thông số còn lại, từ đó đưa ra kết quả dự báo khách quan nhất.
+                </p>
+            </section>
+        </div>
+    </div>
+
+    <script src="/static/script.js"></script>
+</body>
+
+</html>
